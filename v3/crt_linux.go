@@ -19,6 +19,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+	"modernc.org/crt/v3/libc/errno"
 	ftsh "modernc.org/crt/v3/libc/fts"
 	"modernc.org/crt/v3/libc/netdb"
 	"modernc.org/crt/v3/libc/pwd"
@@ -223,7 +224,7 @@ func Xunlink(t *TLS, pathname uintptr) int32 {
 	return 0
 }
 
-var staticPasswd pwd.Passwd
+var staticGetpwuid pwd.Passwd
 
 // struct passwd *getpwuid(uid_t uid);
 func Xgetpwuid(t *TLS, uid uint32) uintptr {
@@ -245,7 +246,7 @@ func Xgetpwuid(t *TLS, uid uint32) uintptr {
 		return 0
 	}
 
-	staticPasswd = pwd.Passwd{
+	staticGetpwuid = pwd.Passwd{
 		Fpw_name:   cString(u.Username), //TODO static alloc strings in this case
 		Fpw_passwd: cString("x"),
 		Fpw_uid:    uid,
@@ -256,17 +257,78 @@ func Xgetpwuid(t *TLS, uid uint32) uintptr {
 	}
 	// if dmesgs {
 	// 	dmesg("%v: getpwuid(%d): %p {name: %q, passwd: %q, uid: %d, gid: %d, gecos: %q, dir: %q, shell: %q}",
-	// 		origin(2), uid, &staticPasswd,
-	// 		GoString(staticPasswd.Fpw_name),
-	// 		GoString(staticPasswd.Fpw_passwd),
-	// 		staticPasswd.Fpw_uid,
-	// 		staticPasswd.Fpw_gid,
-	// 		GoString(staticPasswd.Fpw_gecos),
-	// 		GoString(staticPasswd.Fpw_dir),
-	// 		GoString(staticPasswd.Fpw_shell),
+	// 		origin(2), uid, &staticGetpwuid,
+	// 		GoString(staticGetpwuid.Fpw_name),
+	// 		GoString(staticGetpwuid.Fpw_passwd),
+	// 		staticGetpwuid.Fpw_uid,
+	// 		staticGetpwuid.Fpw_gid,
+	// 		GoString(staticGetpwuid.Fpw_gecos),
+	// 		GoString(staticGetpwuid.Fpw_dir),
+	// 		GoString(staticGetpwuid.Fpw_shell),
 	// 	)
 	// }
-	return uintptr(unsafe.Pointer(&staticPasswd))
+	return uintptr(unsafe.Pointer(&staticGetpwuid))
+}
+
+var staticGetpwnam pwd.Passwd
+
+// struct passwd *getpwnam(const char *name);
+func Xgetpwnam(t *TLS, name uintptr) uintptr {
+	nm := GoString(name)
+	u, err := user.Lookup(nm)
+	switch x := err.(type) {
+	case nil:
+		// nop
+	case user.UnknownUserError:
+		t.setErrno(errno.ENOENT)
+		// if dmesgs {
+		// 	dmesg("%v: getpwnam(): %v", origin(2), err)
+		// }
+		return 0
+	default:
+		panic(todo("%T", x))
+	}
+
+	gid, err := strconv.ParseUint(u.Gid, 10, 32)
+	if err != nil {
+		t.setErrno(err) //TODO Exxx
+		// if dmesgs {
+		// 	dmesg("%v: getpwnam(): %v", origin(2), err)
+		// }
+		return 0
+	}
+
+	uid, err := strconv.ParseUint(u.Uid, 10, 32)
+	if err != nil {
+		t.setErrno(err) //TODO Exxx
+		// if dmesgs {
+		// 	dmesg("%v: getpwnam(): %v", origin(2), err)
+		// }
+		return 0
+	}
+
+	staticGetpwnam = pwd.Passwd{
+		Fpw_name:   cString(u.Username), //TODO static alloc strings in this case
+		Fpw_passwd: cString("x"),
+		Fpw_uid:    uint32(uid),
+		Fpw_gid:    uint32(gid),
+		Fpw_gecos:  cString(u.Name),
+		Fpw_dir:    cString(u.HomeDir),
+		Fpw_shell:  cString(os.Getenv("SHELL")),
+	}
+	// if dmesgs {
+	// 	dmesg("%v: getpwnam(%d): %p {name: %q, passwd: %q, uid: %d, gid: %d, gecos: %q, dir: %q, shell: %q}",
+	// 		origin(2), uid, &staticGetpwnam,
+	// 		GoString(staticGetpwnam.Fpw_name),
+	// 		GoString(staticGetpwnam.Fpw_passwd),
+	// 		staticGetpwnam.Fpw_uid,
+	// 		staticGetpwnam.Fpw_gid,
+	// 		GoString(staticGetpwnam.Fpw_gecos),
+	// 		GoString(staticGetpwnam.Fpw_dir),
+	// 		GoString(staticGetpwnam.Fpw_shell),
+	// 	)
+	// }
+	return uintptr(unsafe.Pointer(&staticGetpwuid))
 }
 
 // off_t lseek(int fd, off_t offset, int whence);
@@ -1239,5 +1301,15 @@ func Xfts_read(t *TLS, ftsp uintptr) uintptr {
 func Xfts_close(t *TLS, ftsp uintptr) int32 {
 	getObject(ftsp).(*fts).close()
 	removeObject(ftsp)
+	return 0
+}
+
+// int chown(const char *pathname, uid_t owner, gid_t group);
+func Xchown(t *TLS, pathname uintptr, owner, group uint32) int32 {
+	if err := unix.Chown(GoString(pathname), int(owner), int(group)); err != nil {
+		t.setErrno(err)
+		return -1
+	}
+
 	return 0
 }

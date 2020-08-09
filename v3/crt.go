@@ -2458,11 +2458,6 @@ func Xmkfifo(t *TLS, pathname uintptr, mode uint32) int32 {
 	panic(todo(""))
 }
 
-// int chown(const char *pathname, uid_t owner, gid_t group);
-func Xchown(t *TLS, pathname uintptr, owner, group uint32) int32 {
-	panic(todo(""))
-}
-
 // int mkstemps(char *template, int suffixlen);
 func Xmkstemps(t *TLS, template uintptr, suffixlen int32) int32 {
 	panic(todo(""))
@@ -2593,11 +2588,6 @@ func Xaccept(t *TLS, sockfd int32, addr uintptr, addrlen uintptr) int32 {
 
 // struct tm *gmtime_r(const time_t *timep, struct tm *result);
 func Xgmtime_r(t *TLS, timep, result uintptr) uintptr {
-	panic(todo(""))
-}
-
-// struct passwd *getpwnam(const char *name);
-func Xgetpwnam(t *TLS, name uintptr) uintptr {
 	panic(todo(""))
 }
 
