@@ -224,7 +224,22 @@ func Xunlink(t *TLS, pathname uintptr) int32 {
 	return 0
 }
 
+func closePasswd(p *pwd.Passwd) {
+	Xfree(nil, p.Fpw_name)
+	Xfree(nil, p.Fpw_passwd)
+	Xfree(nil, p.Fpw_gecos)
+	Xfree(nil, p.Fpw_dir)
+	Xfree(nil, p.Fpw_shell)
+	*p = pwd.Passwd{}
+}
+
 var staticGetpwuid pwd.Passwd
+
+func init() {
+	atExit = append(atExit, func() {
+		closePasswd(&staticGetpwuid)
+	})
+}
 
 // struct passwd *getpwuid(uid_t uid);
 func Xgetpwuid(t *TLS, uid uint32) uintptr {
@@ -246,6 +261,7 @@ func Xgetpwuid(t *TLS, uid uint32) uintptr {
 		return 0
 	}
 
+	closePasswd(&staticGetpwuid)
 	staticGetpwuid = pwd.Passwd{
 		Fpw_name:   cString(u.Username), //TODO static alloc strings in this case
 		Fpw_passwd: cString("x"),
@@ -271,6 +287,12 @@ func Xgetpwuid(t *TLS, uid uint32) uintptr {
 }
 
 var staticGetpwnam pwd.Passwd
+
+func init() {
+	atExit = append(atExit, func() {
+		closePasswd(&staticGetpwnam)
+	})
+}
 
 // struct passwd *getpwnam(const char *name);
 func Xgetpwnam(t *TLS, name uintptr) uintptr {
@@ -307,6 +329,7 @@ func Xgetpwnam(t *TLS, name uintptr) uintptr {
 		return 0
 	}
 
+	closePasswd(&staticGetpwnam)
 	staticGetpwnam = pwd.Passwd{
 		Fpw_name:   cString(u.Username), //TODO static alloc strings in this case
 		Fpw_passwd: cString("x"),

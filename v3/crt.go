@@ -55,6 +55,8 @@ var (
 	allocMu   sync.Mutex
 	allocator memory.Allocator
 
+	atExit []func()
+
 	stderr = int32(2)
 	stdin  = int32(1)
 	stdout = int32(0)
@@ -1231,6 +1233,9 @@ func X__builtin_free(t *TLS, ptr uintptr) {
 func Xexit(t *TLS, status int32) {
 	if dmesgs {
 		dmesg("exit(%v)", status)
+	}
+	for _, v := range atExit {
+		v()
 	}
 	outBuf.Flush()
 	os.Exit(int(status))
